@@ -1,97 +1,106 @@
-# @ssojet/server-js
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://ssojet.com/images/logo-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://ssojet.com/images/logo-black.png">
+    <img alt="SSOJet" src="https://ssojet.com/images/logo-black.png" width="220">
+  </picture>
+</div>
 
-> **The framework-free OpenID Connect engine for [SSOJet](https://ssojet.com) — edge-native, Web Standards only.**
+<p align="center">
+  The framework-agnostic OpenID Connect engine for SSOJet.
+</p>
 
-[![npm](https://img.shields.io/npm/v/@ssojet/server-js?color=cb3837&logo=npm)](https://www.npmjs.com/package/@ssojet/server-js)
-[![runtimes](https://img.shields.io/badge/runs%20on-Workers%20·%20Vercel%20Edge%20·%20Node%20·%20Bun%20·%20Deno-000?logo=cloudflare)](#runs-everywhere)
-[![zero node: imports](https://img.shields.io/badge/node%3A%20imports-0-3fb950)](#design-guarantees)
-[![license](https://img.shields.io/npm/l/@ssojet/server-js?color=blue)](https://opensource.org/licenses/MIT)
+<p align="center">
+  <a href="https://www.npmjs.com/package/@ssojet/server-js"><img src="https://img.shields.io/npm/v/@ssojet/server-js.svg" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@ssojet/server-js"><img src="https://img.shields.io/npm/dm/@ssojet/server-js.svg" alt="npm downloads"></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+</p>
 
-The OpenID Connect core that powers SSOJet's framework SDKs. It implements the **authorization-code flow with PKCE**, JWKS-verified ID tokens, encrypted sessions, and token refresh — as **plain data**, with no HTTP framework, no cookies, and no `process.env`. Built on Web Standards (Web Crypto, `fetch`) with a single dependency (`jose`) and **zero `node:` imports**, so it runs unmodified on every modern runtime.
-
-📚 **[Documentation](https://ssojet.com/docs)** &nbsp;·&nbsp; 🌐 **[ssojet.com](https://ssojet.com)**
-
-> 👉 **Using [Hono](https://hono.dev)? Reach for [`@ssojet/hono`](https://www.npmjs.com/package/@ssojet/hono) instead** — it's five lines. Use `@ssojet/server-js` directly only when building an adapter for another framework (Express, Fastify, Elysia, …) or a custom integration.
-
----
-
-## Runs everywhere
-
-| Cloudflare Workers | Vercel Edge | Node.js 18+ | Bun | Deno |
-|:---:|:---:|:---:|:---:|:---:|
-| ✅ | ✅ | ✅ | ✅ | ✅ |
-
-One codebase, no per-runtime shims. All cryptography goes through `crypto.subtle`; a CI guard fails the build if any `node:` import reaches the bundle. On the edge, token validation and session decryption happen **in-isolate** — no round-trip to a central database.
+<p align="center">
+  📚 <a href="https://ssojet.com/docs">Documentation</a> &nbsp;·&nbsp; 💬 <a href="#feedback">Feedback</a>
+</p>
 
 ---
 
-## Install
+`@ssojet/server-js` implements the OpenID Connect authorization-code flow (with PKCE), ID-token verification, encrypted sessions, and token refresh. It is built on Web Standards — `fetch`, Web Crypto, `Request`/`Response` — with `jose` as its only dependency and no `node:` imports, so it runs unmodified on Node.js, Bun, Deno, Cloudflare Workers, and Vercel Edge.
+
+The engine has no knowledge of HTTP frameworks or cookies; it works with plain data, leaving transport concerns to the adapter. If you are building a Hono application, use [`@ssojet/hono`](https://www.npmjs.com/package/@ssojet/hono) instead — it is a thin, five-line integration built on this package.
+
+## Installation
 
 ```bash
 npm install @ssojet/server-js
 ```
 
----
-
-## Usage
-
-The engine returns plain data — your adapter decides how to read/write cookies and issue redirects.
+## Getting started
 
 ```ts
 import { SSOJetClient } from '@ssojet/server-js'
 
 const client = new SSOJetClient({
   domain: 'your-tenant.auth.ssojet.com',
-  clientId: '...',
-  clientSecret: '...',
+  clientId: process.env.SSOJET_CLIENT_ID!,
+  clientSecret: process.env.SSOJET_CLIENT_SECRET!,
   appBaseUrl: 'https://your-app.com',
-  sessionSecrets: ['a-random-string-at-least-32-characters-long'],
+  sessionSecrets: [process.env.SSOJET_SESSION_ENCRYPTION_KEY!],
 })
 ```
 
-**Start a login** → redirect the user, set a short-lived transaction cookie:
+Start a login and redirect the user:
 
 ```ts
 const { authorizationUrl, transactionCookie } = await client.startLogin({ returnTo: '/dashboard' })
+// Set `transactionCookie` as a short-lived cookie, then redirect to `authorizationUrl`.
 ```
 
-**Handle the callback** → verify everything, get a session:
+Complete the callback:
 
 ```ts
 const { session, sessionCookie, returnTo } = await client.handleCallback({ code, state, transactionCookie })
-// Throws CallbackError / TokenError on forged state, bad token, or expired transaction.
+// Set `sessionCookie`, clear the transaction cookie, and redirect to `returnTo`.
 ```
 
-**Read a session · refresh access tokens · log out:**
+Read a session, refresh access tokens, and log out:
 
 ```ts
-const session = await client.readSession(sessionCookie)            // throws SessionError if invalid/foreign-tenant
-const { accessToken, session: fresh, changed } = await client.getAccessToken(session)   // auto-refreshes
-const { redirectTo, idpLogoutSupported } = await client.logout({ returnTo: '/', idToken: session.idToken })
+const session = await client.readSession(sessionCookie)
+const { accessToken, session: refreshed, changed } = await client.getAccessToken(session)
+const { redirectTo } = await client.logout({ returnTo: '/', idToken: session.idToken })
 ```
 
-Need to chunk large sessions across cookies? `chunkValue`, `joinChunks`, and `MAX_COOKIE_BYTES` are exported too.
+The client validates `state` (CSRF), `nonce` (replay), and the ID-token signature against the tenant's JWKS before any claim is trusted. All errors extend `SSOJetError` with a stable `code`. See the [documentation](https://ssojet.com/docs) for the full API.
 
----
+## Feedback
 
-## Design guarantees
+### Contributing
 
-- **Edge-pure.** No `node:` imports, no `Buffer`, no `process`. Web Crypto only — enforced by CI.
-- **No ambient config.** Every value is passed in; the engine never reads an environment. That's the adapter's job (the only layer that knows Workers vs. Node).
-- **Secure by construction.** PKCE S256 · `state`/`nonce` validation · RS256 JWKS verification (issuer/audience/expiry/nonce) · single-flight token refresh · AES-256-GCM session sealing with key rotation · same-origin `returnTo` confinement.
+Contributions are welcome. Please open an issue to discuss a change before submitting a pull request.
 
-All errors extend `SSOJetError` with a stable `.code`: `ConfigError`, `DiscoveryError`, `TokenError`, `SessionError`, `CallbackError`.
+### Raising issues
 
----
+If you find a bug or have a feature request, please [open an issue](https://github.com/ssojet/ssojet-server-js/issues).
 
-## Learn more
+## Security
 
-- 📚 **[SSOJet Documentation](https://ssojet.com/docs)**
-- 🎯 **[`@ssojet/hono`](https://www.npmjs.com/package/@ssojet/hono)** — the five-line Hono adapter built on this engine
-- 🌐 **[ssojet.com](https://ssojet.com)** — enterprise SSO & user management
+If you believe you have found a security vulnerability, please do not open a public issue. Report it privately to the SSOJet team via [ssojet.com](https://ssojet.com).
 
----
+## About SSOJet
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://ssojet.com/images/logo-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://ssojet.com/images/logo-black.png">
+    <img alt="SSOJet" src="https://ssojet.com/images/logo-black.png" width="150">
+  </picture>
+</div>
+
+<p align="center">
+  SSOJet helps B2B SaaS companies add enterprise single sign-on to their existing
+  authentication in days, not months — without a rebuild.
+  <br><br>
+  Learn more at <a href="https://ssojet.com">ssojet.com</a>.
+</p>
 
 ## License
 
-MIT © [SSOJet](https://ssojet.com)
+MIT — see [LICENSE](./LICENSE).
