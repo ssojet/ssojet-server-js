@@ -18,7 +18,7 @@ function walk(dir) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry)
     if (statSync(full).isDirectory()) out.push(...walk(full))
-    else if (/\.(js|mjs)$/.test(entry)) out.push(full)
+    else if (/\.(js|mjs|cjs)$/.test(entry)) out.push(full)
   }
   return out
 }
