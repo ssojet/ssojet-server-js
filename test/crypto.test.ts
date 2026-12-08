@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { randomString, sha256Base64Url, deriveKey } from '../src/crypto.js'
+import { describe, expect, it } from 'vitest'
+import { deriveKey, randomString, sha256Base64Url } from '../src/crypto.js'
 
 describe('crypto primitives', () => {
   it('generates URL-safe random strings with no padding', () => {

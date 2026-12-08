@@ -1,4 +1,4 @@
-import { SignJWT, exportJWK, generateKeyPair } from 'jose'
+import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 
 export const MOCK_DOMAIN = 'test-tenant.auth.ssojet.com'
 export const MOCK_ISSUER = `https://${MOCK_DOMAIN}/`
@@ -52,7 +52,9 @@ export async function createMockOidc(kid = 'mock-key-1'): Promise<MockOidc> {
   }
 
   let pendingFailure: { status: number; body: unknown } | null = null
-  mock.failNextTokenRequest = (status, body) => { pendingFailure = { status, body } }
+  mock.failNextTokenRequest = (status, body) => {
+    pendingFailure = { status, body }
+  }
 
   const buildDiscovery = () => {
     const doc: Record<string, unknown> = {
@@ -77,7 +79,10 @@ export async function createMockOidc(kid = 'mock-key-1'): Promise<MockOidc> {
   mock.issueIdToken = async (overrides = {}) => {
     const nowSec = Math.floor(Date.now() / 1000)
     const claims: Record<string, unknown> = {
-      nonce: 'test-nonce', email: 'user@example.com', name: 'Test User', ...overrides,
+      nonce: 'test-nonce',
+      email: 'user@example.com',
+      name: 'Test User',
+      ...overrides,
     }
     let jwt = new SignJWT(claims)
       .setProtectedHeader({ alg: 'RS256', kid })
@@ -97,11 +102,16 @@ export async function createMockOidc(kid = 'mock-key-1'): Promise<MockOidc> {
       const method = init?.method ?? 'GET'
       const body = typeof init?.body === 'string' ? init.body : undefined
       const headers: Record<string, string> = {}
-      new Headers(init?.headers).forEach((v, k) => { headers[k] = v })
+      new Headers(init?.headers).forEach((v, k) => {
+        headers[k] = v
+      })
       mock.calls.push({ url, method, body, headers })
 
       const json = (data: unknown, status = 200) =>
-        new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+        new Response(JSON.stringify(data), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        })
 
       if (url.endsWith('/.well-known/openid-configuration')) return json(buildDiscovery())
       if (url.endsWith('/.well-known/jwks.json')) return json({ keys: [jwk] })
@@ -118,18 +128,27 @@ export async function createMockOidc(kid = 'mock-key-1'): Promise<MockOidc> {
 
         const params = new URLSearchParams(body ?? '')
         const grantType = params.get('grant_type')
-        const hasClientAuth = headers['authorization'] !== undefined || params.get('client_id') !== null
+        const hasClientAuth =
+          headers['authorization'] !== undefined || params.get('client_id') !== null
         if (!hasClientAuth) return json({ error: 'invalid_client' }, 400)
-        if (grantType === 'authorization_code' && (!params.get('code') || !params.get('code_verifier'))) {
+        if (
+          grantType === 'authorization_code' &&
+          (!params.get('code') || !params.get('code_verifier'))
+        ) {
           return json({ error: 'invalid_request' }, 400)
         }
-        return json({ ...mock.tokenResponse, id_token: await mock.issueIdToken(mock.idTokenOverrides) })
+        return json({
+          ...mock.tokenResponse,
+          id_token: await mock.issueIdToken(mock.idTokenOverrides),
+        })
       }
 
       return json({ error: 'not_found', url }, 404)
     }) as typeof fetch
 
-    return () => { globalThis.fetch = original }
+    return () => {
+      globalThis.fetch = original
+    }
   }
 
   return mock

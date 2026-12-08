@@ -57,7 +57,9 @@ export async function unsealSession(token: string, secrets: string[]): Promise<S
       // Wrong key, tampered payload, or expired — try the next secret.
     }
   }
-  throw new SessionError('Session could not be decrypted; it may be expired, tampered with, or sealed under a retired key')
+  throw new SessionError(
+    'Session could not be decrypted; it may be expired, tampered with, or sealed under a retired key',
+  )
 }
 
 /**

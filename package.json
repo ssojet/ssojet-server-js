@@ -21,12 +21,19 @@
     "build": "tsup",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check:edge": "node scripts/check-edge-purity.mjs"
+    "check:edge": "node scripts/check-edge-purity.mjs",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check ."
   },
   "dependencies": {
     "jose": "^6.2.3"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@biomejs/biome": "2.6.10",
+    "publint": "0.3.25",
     "tsup": "^8.5.1",
     "typescript": "^5.6.0",
     "vitest": "^4.1.10"

@@ -1,9 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { createMockOidc, MOCK_ISSUER, MOCK_CLIENT_ID, MOCK_CLIENT_SECRET } from './mock-oidc.js'
-import { jwtVerify, createLocalJWKSet } from 'jose'
+import { createLocalJWKSet, jwtVerify } from 'jose'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createMockOidc, MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, MOCK_ISSUER } from './mock-oidc.js'
 
 let restore: (() => void) | undefined
-afterEach(() => { restore?.(); restore = undefined })
+afterEach(() => {
+  restore?.()
+  restore = undefined
+})
 
 describe('mock oidc fixture', () => {
   it('serves discovery without end_session by default', async () => {
@@ -28,7 +31,8 @@ describe('mock oidc fixture', () => {
     const token = await mock.issueIdToken()
     const jwks = await (await fetch(`${MOCK_ISSUER}.well-known/jwks.json`)).json()
     const { payload } = await jwtVerify(token, createLocalJWKSet(jwks), {
-      issuer: MOCK_ISSUER, audience: 'client-abc',
+      issuer: MOCK_ISSUER,
+      audience: 'client-abc',
     })
     expect(payload.sub).toBe('user-1')
   })
@@ -65,7 +69,8 @@ describe('mock oidc token endpoint', () => {
     expect(json.access_token).toBe('mock-access-token')
     const jwks = await (await fetch(`${MOCK_ISSUER}.well-known/jwks.json`)).json()
     const { payload } = await jwtVerify(json.id_token, createLocalJWKSet(jwks), {
-      issuer: MOCK_ISSUER, audience: MOCK_CLIENT_ID,
+      issuer: MOCK_ISSUER,
+      audience: MOCK_CLIENT_ID,
     })
     expect(payload.sub).toBe('user-1')
   })

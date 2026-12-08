@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { verifyIdToken, clearJwksCache } from '../src/jwks.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { TokenError } from '../src/errors.js'
-import { createMockOidc, MOCK_ISSUER, MOCK_CLIENT_ID, type MockOidc } from './fixtures/mock-oidc.js'
+import { clearJwksCache, verifyIdToken } from '../src/jwks.js'
+import { createMockOidc, MOCK_CLIENT_ID, MOCK_ISSUER, type MockOidc } from './fixtures/mock-oidc.js'
 
 let mock: MockOidc
 let restore: () => void

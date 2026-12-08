@@ -85,7 +85,9 @@ async function fetchMetadata(domain: string): Promise<OidcMetadata> {
   // OIDC Discovery §4.3: the returned issuer must match the one requested.
   const expectedIssuer = `https://${domain}/`
   if (meta.issuer !== expectedIssuer) {
-    throw new DiscoveryError(`Discovery issuer "${meta.issuer}" does not match expected "${expectedIssuer}"`)
+    throw new DiscoveryError(
+      `Discovery issuer "${meta.issuer}" does not match expected "${expectedIssuer}"`,
+    )
   }
 
   return meta

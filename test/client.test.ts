@@ -1,17 +1,26 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SSOJetClient } from '../src/client.js'
 import { clearDiscoveryCache } from '../src/discovery.js'
+import { CallbackError } from '../src/errors.js'
 import { clearJwksCache } from '../src/jwks.js'
 import { clearInflightRefreshes } from '../src/tokens.js'
-import { CallbackError } from '../src/errors.js'
-import { createMockOidc, MOCK_DOMAIN, MOCK_ISSUER, MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, type MockOidc } from './fixtures/mock-oidc.js'
+import {
+  createMockOidc,
+  MOCK_CLIENT_ID,
+  MOCK_CLIENT_SECRET,
+  MOCK_DOMAIN,
+  MOCK_ISSUER,
+  type MockOidc,
+} from './fixtures/mock-oidc.js'
 
 let mock: MockOidc
 let restore: () => void
 let client: SSOJetClient
 
 beforeEach(async () => {
-  clearDiscoveryCache(); clearJwksCache(); clearInflightRefreshes()
+  clearDiscoveryCache()
+  clearJwksCache()
+  clearInflightRefreshes()
   mock = await createMockOidc()
   restore = mock.install()
   client = new SSOJetClient({
@@ -45,7 +54,9 @@ describe('startLogin', () => {
 
   it('merges configured authorizationParams', async () => {
     const c = new SSOJetClient({
-      domain: MOCK_DOMAIN, clientId: MOCK_CLIENT_ID, clientSecret: MOCK_CLIENT_SECRET,
+      domain: MOCK_DOMAIN,
+      clientId: MOCK_CLIENT_ID,
+      clientSecret: MOCK_CLIENT_SECRET,
       appBaseUrl: 'https://myapp.com',
       sessionSecrets: ['a-secret-that-is-at-least-32-characters!!'],
       authorizationParams: { connection: 'okta-acme' },
@@ -56,25 +67,35 @@ describe('startLogin', () => {
 
   it('lets per-request params override configured ones', async () => {
     const c = new SSOJetClient({
-      domain: MOCK_DOMAIN, clientId: MOCK_CLIENT_ID, clientSecret: MOCK_CLIENT_SECRET,
+      domain: MOCK_DOMAIN,
+      clientId: MOCK_CLIENT_ID,
+      clientSecret: MOCK_CLIENT_SECRET,
       appBaseUrl: 'https://myapp.com',
       sessionSecrets: ['a-secret-that-is-at-least-32-characters!!'],
       authorizationParams: { connection: 'default-conn' },
     })
-    const url = new URL((await c.startLogin({
-      returnTo: '/', authorizationParams: { connection: 'override-conn' },
-    })).authorizationUrl)
+    const url = new URL(
+      (
+        await c.startLogin({
+          returnTo: '/',
+          authorizationParams: { connection: 'override-conn' },
+        })
+      ).authorizationUrl,
+    )
     expect(url.searchParams.get('connection')).toBe('override-conn')
   })
 
   it('rejects authorizationParams that override a reserved OIDC parameter', async () => {
     const c = new SSOJetClient({
-      domain: MOCK_DOMAIN, clientId: MOCK_CLIENT_ID, clientSecret: MOCK_CLIENT_SECRET,
+      domain: MOCK_DOMAIN,
+      clientId: MOCK_CLIENT_ID,
+      clientSecret: MOCK_CLIENT_SECRET,
       appBaseUrl: 'https://myapp.com',
       sessionSecrets: ['a-secret-that-is-at-least-32-characters!!'],
     })
-    await expect(c.startLogin({ returnTo: '/', authorizationParams: { state: 'attacker' } }))
-      .rejects.toThrow(/reserved/i)
+    await expect(
+      c.startLogin({ returnTo: '/', authorizationParams: { state: 'attacker' } }),
+    ).rejects.toThrow(/reserved/i)
   })
 })
 
@@ -89,7 +110,9 @@ describe('handleCallback', () => {
   it('completes the flow and returns a session', async () => {
     const { state, transactionCookie } = await login()
     const result = await client.handleCallback({
-      code: 'auth-code', state, transactionCookie,
+      code: 'auth-code',
+      state,
+      transactionCookie,
     })
     expect(result.session.user.sub).toBe('user-1')
     expect(result.session.accessToken).toBe('mock-access-token')
@@ -98,29 +121,42 @@ describe('handleCallback', () => {
 
   it('rejects a mismatched state (CSRF)', async () => {
     const { transactionCookie } = await login()
-    await expect(client.handleCallback({
-      code: 'auth-code', state: 'attacker-supplied-state', transactionCookie,
-    })).rejects.toThrow(/state/i)
+    await expect(
+      client.handleCallback({
+        code: 'auth-code',
+        state: 'attacker-supplied-state',
+        transactionCookie,
+      }),
+    ).rejects.toThrow(/state/i)
   })
 
   it('rejects a missing transaction cookie', async () => {
-    await expect(client.handleCallback({
-      code: 'auth-code', state: 'anything', transactionCookie: undefined,
-    })).rejects.toThrow(CallbackError)
+    await expect(
+      client.handleCallback({
+        code: 'auth-code',
+        state: 'anything',
+        transactionCookie: undefined,
+      }),
+    ).rejects.toThrow(CallbackError)
   })
 
   it('reports an expired or tampered transaction cookie as a CallbackError', async () => {
     const { authorizationUrl } = await client.startLogin({ returnTo: '/' })
     const state = new URL(authorizationUrl).searchParams.get('state')!
-    await expect(client.handleCallback({ code: 'auth-code', state, transactionCookie: 'not-a-valid-jwe' }))
-      .rejects.toThrow(CallbackError)
+    await expect(
+      client.handleCallback({ code: 'auth-code', state, transactionCookie: 'not-a-valid-jwe' }),
+    ).rejects.toThrow(CallbackError)
   })
 
   it('surfaces an IdP-reported error without exchanging', async () => {
     const { transactionCookie } = await login()
-    await expect(client.handleCallback({
-      transactionCookie, error: 'access_denied', error_description: 'User declined',
-    })).rejects.toThrow(/access_denied/)
+    await expect(
+      client.handleCallback({
+        transactionCookie,
+        error: 'access_denied',
+        error_description: 'User declined',
+      }),
+    ).rejects.toThrow(/access_denied/)
   })
 
   it('rejects an ID token whose nonce does not match (replay defense)', async () => {
@@ -132,12 +168,15 @@ describe('handleCallback', () => {
     const original = mock.issueIdToken.bind(mock)
     mock.issueIdToken = (overrides = {}) => original({ ...overrides, nonce: 'attacker-nonce' })
 
-    await expect(client.handleCallback({ code: 'auth-code', state, transactionCookie }))
-      .rejects.toThrow(/nonce/i)
+    await expect(
+      client.handleCallback({ code: 'auth-code', state, transactionCookie }),
+    ).rejects.toThrow(/nonce/i)
   })
 
   it('confines returnTo to a local path through the full flow', async () => {
-    const { authorizationUrl, transactionCookie } = await client.startLogin({ returnTo: 'https://evil.example.com' })
+    const { authorizationUrl, transactionCookie } = await client.startLogin({
+      returnTo: 'https://evil.example.com',
+    })
     const url = new URL(authorizationUrl)
     mock.idTokenOverrides = { nonce: url.searchParams.get('nonce')! }
     const state = url.searchParams.get('state')!
@@ -148,11 +187,18 @@ describe('handleCallback', () => {
   it('rejects a session minted for a different tenant issuer', async () => {
     // Build a valid session, then tamper the issuer and re-seal with the same secrets.
     const { state, transactionCookie } = await login()
-    const { session, sessionCookie } = await client.handleCallback({ code: 'auth-code', state, transactionCookie })
+    const { session, sessionCookie } = await client.handleCallback({
+      code: 'auth-code',
+      state,
+      transactionCookie,
+    })
     // A normal session reads back fine:
     expect((await client.readSession(sessionCookie)).user.sub).toBe('user-1')
     // Forge a cross-tenant session sealed with the same secrets:
-    const foreign = { ...session, user: { ...session.user, iss: 'https://other-tenant.auth.ssojet.com/' } }
+    const foreign = {
+      ...session,
+      user: { ...session.user, iss: 'https://other-tenant.auth.ssojet.com/' },
+    }
     const foreignCookie = await client.sealSession(foreign)
     await expect(client.readSession(foreignCookie)).rejects.toThrow(/tenant/i)
   })

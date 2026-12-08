@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { sealSession, unsealSession, chunkValue, joinChunks, MAX_COOKIE_BYTES } from '../src/session.js'
-import type { SessionData } from '../src/session.js'
+import { describe, expect, it } from 'vitest'
 import { SessionError } from '../src/errors.js'
+import type { SessionData } from '../src/session.js'
+import {
+  chunkValue,
+  joinChunks,
+  MAX_COOKIE_BYTES,
+  sealSession,
+  unsealSession,
+} from '../src/session.js'
 
 const K1 = ['key-one-that-is-at-least-32-characters!!']
 const K2 = ['key-two-that-is-at-least-32-characters!!']

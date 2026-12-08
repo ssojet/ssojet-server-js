@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails if the built bundle references any Node built-in. This is what keeps
 // @ssojet/server-js runnable on Workers, Deno and Bun.
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const DIST = new URL('../dist/', import.meta.url).pathname

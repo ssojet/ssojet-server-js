@@ -53,12 +53,16 @@ export async function verifyIdToken(token: string, options: VerifyOptions): Prom
   let payload: Record<string, unknown>
 
   try {
-    const result = await jwtVerify(token, getJwks(options.jwksUri, options.jwksCooldownMs ?? DEFAULT_JWKS_COOLDOWN_MS), {
-      issuer: options.issuer,
-      audience: options.audience,
-      clockTolerance: options.clockToleranceSec,
-      algorithms: ['RS256'],
-    })
+    const result = await jwtVerify(
+      token,
+      getJwks(options.jwksUri, options.jwksCooldownMs ?? DEFAULT_JWKS_COOLDOWN_MS),
+      {
+        issuer: options.issuer,
+        audience: options.audience,
+        clockTolerance: options.clockToleranceSec,
+        algorithms: ['RS256'],
+      },
+    )
     payload = result.payload as Record<string, unknown>
   } catch (cause) {
     const code = (cause as { code?: string })?.code
