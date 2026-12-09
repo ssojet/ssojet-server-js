@@ -1,5 +1,5 @@
 import { EncryptJWT, jwtDecrypt } from 'jose'
-import { randomString, sha256Base64Url, deriveKey } from './crypto.js'
+import { deriveKey, randomString, sha256Base64Url } from './crypto.js'
 import { SessionError } from './errors.js'
 
 /** A login attempt is short-lived; 10 minutes is ample for any real login. */
@@ -32,6 +32,7 @@ export function sanitizeReturnTo(returnTo: string | undefined): string {
   // Must start with a single '/' followed by a non-slash, non-backslash char.
   if (!/^\/[^/\\]/.test(returnTo)) return '/'
   // Reject any control characters (tab/newline/etc. that URL parsing would strip).
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
   if (/[\x00-\x1f\x7f]/.test(returnTo)) return '/'
   return returnTo
 }
@@ -54,7 +55,10 @@ export async function sealTransaction(tx: TransactionData, secrets: string[]): P
   const nowSec = Math.floor(Date.now() / 1000)
 
   return new EncryptJWT({
-    state: tx.state, nonce: tx.nonce, codeVerifier: tx.codeVerifier, returnTo: tx.returnTo,
+    state: tx.state,
+    nonce: tx.nonce,
+    codeVerifier: tx.codeVerifier,
+    returnTo: tx.returnTo,
   })
     .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
     .setIssuedAt(nowSec)
@@ -62,7 +66,10 @@ export async function sealTransaction(tx: TransactionData, secrets: string[]): P
     .encrypt(await deriveKey(first))
 }
 
-export async function unsealTransaction(token: string, secrets: string[]): Promise<TransactionData> {
+export async function unsealTransaction(
+  token: string,
+  secrets: string[],
+): Promise<TransactionData> {
   for (const secret of secrets) {
     try {
       const { payload } = await jwtDecrypt(token, await deriveKey(secret), {

@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { createTransaction, sealTransaction, unsealTransaction, sanitizeReturnTo, TRANSACTION_TTL_SEC } from '../src/transaction.js'
+import { describe, expect, it } from 'vitest'
 import { sha256Base64Url } from '../src/crypto.js'
 import { SessionError } from '../src/errors.js'
+import {
+  createTransaction,
+  sanitizeReturnTo,
+  sealTransaction,
+  TRANSACTION_TTL_SEC,
+  unsealTransaction,
+} from '../src/transaction.js'
 
 const SECRETS = ['a-secret-that-is-at-least-32-characters!!']
 
@@ -41,8 +47,9 @@ describe('transaction sealing', () => {
 
   it('rejects a transaction sealed under a different key', async () => {
     const sealed = await sealTransaction(await createTransaction('/'), SECRETS)
-    await expect(unsealTransaction(sealed, ['different-secret-at-least-32-chars!!!']))
-      .rejects.toThrow(SessionError)
+    await expect(
+      unsealTransaction(sealed, ['different-secret-at-least-32-chars!!!']),
+    ).rejects.toThrow(SessionError)
   })
 
   it('uses a short TTL', () => {

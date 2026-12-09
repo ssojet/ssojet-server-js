@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { discover, clearDiscoveryCache } from '../src/discovery.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clearDiscoveryCache, discover } from '../src/discovery.js'
 import { DiscoveryError } from '../src/errors.js'
 import { createMockOidc, MOCK_DOMAIN, MOCK_ISSUER, type MockOidc } from './fixtures/mock-oidc.js'
 
@@ -50,7 +50,10 @@ describe('discover', () => {
     const original = globalThis.fetch
     restore()
     let calls = 0
-    globalThis.fetch = (async () => { calls++; return new Response('nope', { status: 500 }) }) as typeof fetch
+    globalThis.fetch = (async () => {
+      calls++
+      return new Response('nope', { status: 500 })
+    }) as typeof fetch
     await expect(discover('broken.auth.ssojet.com')).rejects.toThrow(DiscoveryError)
     await expect(discover('broken.auth.ssojet.com')).rejects.toThrow(DiscoveryError)
     expect(calls).toBe(2)
@@ -61,19 +64,24 @@ describe('discover', () => {
     restore()
     globalThis.fetch = (async () =>
       new Response(JSON.stringify({ issuer: MOCK_ISSUER }), {
-        status: 200, headers: { 'content-type': 'application/json' },
+        status: 200,
+        headers: { 'content-type': 'application/json' },
       })) as typeof fetch
     await expect(discover('partial.auth.ssojet.com')).rejects.toThrow(/authorization_endpoint/)
   })
 
   it('rejects a discovery document whose issuer does not match the domain', async () => {
     restore()
-    globalThis.fetch = (async () => new Response(JSON.stringify({
-      issuer: 'https://attacker.auth.ssojet.com/',
-      authorization_endpoint: 'https://x/authorize',
-      token_endpoint: 'https://x/oauth2/token',
-      jwks_uri: 'https://x/.well-known/jwks.json',
-    }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          issuer: 'https://attacker.auth.ssojet.com/',
+          authorization_endpoint: 'https://x/authorize',
+          token_endpoint: 'https://x/oauth2/token',
+          jwks_uri: 'https://x/.well-known/jwks.json',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof fetch
     await expect(discover(MOCK_DOMAIN)).rejects.toThrow(/issuer/i)
   })
 })

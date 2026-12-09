@@ -50,7 +50,9 @@ async function postToTokenEndpoint(
   try {
     data = (await response.json()) as TokenEndpointResponse
   } catch (cause) {
-    throw new TokenError(`Token endpoint returned a non-JSON response (HTTP ${response.status})`, { cause })
+    throw new TokenError(`Token endpoint returned a non-JSON response (HTTP ${response.status})`, {
+      cause,
+    })
   }
 
   if (!response.ok || data.error) {
@@ -80,13 +82,18 @@ export interface ExchangeCodeParams {
 }
 
 export function exchangeCode(p: ExchangeCodeParams): Promise<TokenSet> {
-  return postToTokenEndpoint(p.tokenEndpoint, p.clientId, p.clientSecret, new URLSearchParams({
-    grant_type: 'authorization_code',
-    code: p.code,
-    redirect_uri: p.redirectUri,
-    code_verifier: p.codeVerifier,
-    client_id: p.clientId,
-  }))
+  return postToTokenEndpoint(
+    p.tokenEndpoint,
+    p.clientId,
+    p.clientSecret,
+    new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: p.code,
+      redirect_uri: p.redirectUri,
+      code_verifier: p.codeVerifier,
+      client_id: p.clientId,
+    }),
+  )
 }
 
 /**
@@ -117,11 +124,16 @@ export function refreshTokens(p: RefreshParams): Promise<TokenSet> {
   const existing = inflight.get(key)
   if (existing) return existing
 
-  const pending = postToTokenEndpoint(p.tokenEndpoint, p.clientId, p.clientSecret, new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: p.refreshToken,
-    client_id: p.clientId,
-  }))
+  const pending = postToTokenEndpoint(
+    p.tokenEndpoint,
+    p.clientId,
+    p.clientSecret,
+    new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: p.refreshToken,
+      client_id: p.clientId,
+    }),
+  )
     .then((tokens) => ({
       ...tokens,
       // Rotation is optional; when the IdP returns no new token, keep the old one.

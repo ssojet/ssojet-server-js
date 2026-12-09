@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { SSOJetError, ConfigError, DiscoveryError, TokenError, SessionError, CallbackError } from '../src/errors.js'
+import { describe, expect, it } from 'vitest'
+import {
+  CallbackError,
+  ConfigError,
+  DiscoveryError,
+  SessionError,
+  SSOJetError,
+  TokenError,
+} from '../src/errors.js'
 
 describe('errors', () => {
   it('exposes a stable code and preserves instanceof', () => {

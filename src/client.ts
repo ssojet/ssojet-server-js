@@ -1,10 +1,16 @@
-import { validateConfig, type SSOJetConfig, type SSOJetConfigInput } from './config.js'
+import { type SSOJetConfig, type SSOJetConfigInput, validateConfig } from './config.js'
 import { discover, type OidcMetadata } from './discovery.js'
+import { CallbackError, ConfigError, SessionError, TokenError } from './errors.js'
 import { verifyIdToken } from './jwks.js'
+import { type SessionData, sealSession, unsealSession } from './session.js'
 import { exchangeCode, refreshTokens, type TokenSet } from './tokens.js'
-import { createTransaction, sealTransaction, unsealTransaction, sanitizeReturnTo, type TransactionData } from './transaction.js'
-import { sealSession, unsealSession, type SessionData } from './session.js'
-import { CallbackError, TokenError, SessionError, ConfigError } from './errors.js'
+import {
+  createTransaction,
+  sanitizeReturnTo,
+  sealTransaction,
+  type TransactionData,
+  unsealTransaction,
+} from './transaction.js'
 
 export interface StartLoginParams {
   returnTo?: string
@@ -57,8 +63,14 @@ const CALLBACK_PATH = '/auth/callback'
 
 /** Set once at module load. Callers may not override these via authorizationParams. */
 const RESERVED = new Set([
-  'response_type', 'client_id', 'redirect_uri', 'scope',
-  'state', 'nonce', 'code_challenge', 'code_challenge_method',
+  'response_type',
+  'client_id',
+  'redirect_uri',
+  'scope',
+  'state',
+  'nonce',
+  'code_challenge',
+  'code_challenge_method',
 ])
 
 export class SSOJetClient {
@@ -94,7 +106,9 @@ export class SSOJetClient {
     const merged = { ...this.config.authorizationParams, ...params.authorizationParams }
     for (const k of Object.keys(merged)) {
       if (RESERVED.has(k)) {
-        throw new ConfigError(`authorizationParams may not override the reserved OIDC parameter "${k}"`)
+        throw new ConfigError(
+          `authorizationParams may not override the reserved OIDC parameter "${k}"`,
+        )
       }
     }
     for (const [k, v] of Object.entries(merged)) {
@@ -123,7 +137,9 @@ export class SSOJetClient {
       throw new CallbackError(`The identity provider returned "${params.error}"${detail}`)
     }
     if (!params.transactionCookie) {
-      throw new CallbackError('No login transaction cookie was present. The login may have expired or cookies may be blocked.')
+      throw new CallbackError(
+        'No login transaction cookie was present. The login may have expired or cookies may be blocked.',
+      )
     }
     if (!params.code) {
       throw new CallbackError('The callback did not include an authorization code')
@@ -133,12 +149,17 @@ export class SSOJetClient {
     try {
       tx = await unsealTransaction(params.transactionCookie, this.config.sessionSecrets)
     } catch (cause) {
-      throw new CallbackError('The login transaction cookie is invalid or has expired; the login attempt may need to be restarted', { cause })
+      throw new CallbackError(
+        'The login transaction cookie is invalid or has expired; the login attempt may need to be restarted',
+        { cause },
+      )
     }
 
     // CSRF check, before any network call.
     if (!params.state || params.state !== tx.state) {
-      throw new CallbackError('State parameter did not match the login request; the callback may be forged')
+      throw new CallbackError(
+        'State parameter did not match the login request; the callback may be forged',
+      )
     }
 
     const meta = await this.metadata()
@@ -152,7 +173,9 @@ export class SSOJetClient {
     })
 
     if (!tokens.idToken) {
-      throw new TokenError('Token response did not include an id_token. Ensure the "openid" scope is granted.')
+      throw new TokenError(
+        'Token response did not include an id_token. Ensure the "openid" scope is granted.',
+      )
     }
 
     const user = await verifyIdToken(tokens.idToken, {
@@ -173,7 +196,11 @@ export class SSOJetClient {
 
     return {
       session,
-      sessionCookie: await sealSession(session, this.config.sessionSecrets, this.config.sessionTtlSec),
+      sessionCookie: await sealSession(
+        session,
+        this.config.sessionSecrets,
+        this.config.sessionTtlSec,
+      ),
       returnTo: tx.returnTo,
     }
   }
@@ -203,7 +230,9 @@ export class SSOJetClient {
       return { accessToken: session.accessToken, session, changed: false }
     }
     if (!session.refreshToken) {
-      throw new TokenError('The access token has expired and no refresh token is available. Request the "offline_access" scope to enable refresh.')
+      throw new TokenError(
+        'The access token has expired and no refresh token is available. Request the "offline_access" scope to enable refresh.',
+      )
     }
 
     const meta = await this.metadata()

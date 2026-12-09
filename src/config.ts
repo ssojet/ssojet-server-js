@@ -45,7 +45,9 @@ function isDegenerateSecret(secret: string): boolean {
 }
 
 export function validateConfig(input: SSOJetConfigInput): SSOJetConfig {
-  const domain = requireField(input.domain, 'domain').replace(/^https?:\/\//, '').replace(/\/+$/, '')
+  const domain = requireField(input.domain, 'domain')
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '')
   if (domain === '') {
     throw new ConfigError('Missing required configuration: domain')
   }
@@ -67,7 +69,9 @@ export function validateConfig(input: SSOJetConfigInput): SSOJetConfig {
       throw new ConfigError(`Each session secret must be at least ${MIN_SECRET_LENGTH} characters`)
     }
     if (isDegenerateSecret(s)) {
-      throw new ConfigError('Each session secret must not be entirely whitespace or a single repeated character')
+      throw new ConfigError(
+        'Each session secret must not be entirely whitespace or a single repeated character',
+      )
     }
   }
 
