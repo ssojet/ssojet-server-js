@@ -81,7 +81,10 @@ export class SSOJetClient {
   }
 
   private metadata(): Promise<OidcMetadata> {
-    return discover(this.config.domain)
+    return discover(this.config.domain, {
+      url: this.config.discoveryUrl,
+      expectedIssuer: this.config.discoveryIssuer,
+    })
   }
 
   get redirectUri(): string {
@@ -180,7 +183,9 @@ export class SSOJetClient {
 
     const user = await verifyIdToken(tokens.idToken, {
       jwksUri: meta.jwks_uri,
-      issuer: meta.issuer,
+      // The configured issuer: equal to the discovered one unless the project
+      // sets a custom token issuer (SSOJetConfigInput.issuer).
+      issuer: this.config.issuer,
       audience: this.config.clientId,
       clockToleranceSec: this.config.clockToleranceSec,
       nonce: tx.nonce,

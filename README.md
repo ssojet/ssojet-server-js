@@ -188,6 +188,23 @@ Okta • Microsoft Entra ID • Google Workspace • Auth0
 | getAccessToken() | Returns valid access token |
 | logout() | Ends session |
 
+## Token issuer (`issuer`)
+
+Almost every project leaves this unset: tokens are issued by
+`https://<domain>/`. Set `issuer` to the exact `iss` your tokens carry only if
+your project uses one of these:
+
+| Project | `issuer` |
+|---|---|
+| The `/v1/` OIDC endpoints | `https://<domain>/v1/` (discovery is then read from `/v1/.well-known/openid-configuration`) |
+| A custom token issuer, set in the SSOJet dashboard | that exact value (discovery is still read from the domain) |
+
+```ts
+new SSOJetClient({ ...config, issuer: 'https://acme.auth.ssojet.com/v1/' })
+```
+
+A token from any other issuer is always refused.
+
 ---
 
 # Security

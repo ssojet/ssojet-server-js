@@ -41,23 +41,33 @@ export function clearDiscoveryCache(): void {
   cache.clear()
 }
 
-export function discover(domain: string): Promise<OidcMetadata> {
-  const cached = cache.get(domain)
+/**
+ * Reads and validates a tenant's discovery document. By default from
+ * `https://<domain>/.well-known/openid-configuration`, expecting the issuer
+ * `https://<domain>/`. Pass `location` to read an issuer with a path, such as
+ * `https://<domain>/v1/` (see `SSOJetConfigInput.issuer`).
+ */
+export function discover(
+  domain: string,
+  location?: { url: string; expectedIssuer: string },
+): Promise<OidcMetadata> {
+  const url = location?.url ?? `https://${domain}/.well-known/openid-configuration`
+  const expectedIssuer = location?.expectedIssuer ?? `https://${domain}/`
+  const key = `${url} ${expectedIssuer}`
+  const cached = cache.get(key)
   if (cached) return cached
 
-  const pending = fetchMetadata(domain).catch((err) => {
+  const pending = fetchMetadata(url, expectedIssuer).catch((err) => {
     // Never cache a failure: a transient 500 must not wedge this isolate.
-    cache.delete(domain)
+    cache.delete(key)
     throw err
   })
 
-  cache.set(domain, pending)
+  cache.set(key, pending)
   return pending
 }
 
-async function fetchMetadata(domain: string): Promise<OidcMetadata> {
-  const url = `https://${domain}/.well-known/openid-configuration`
-
+async function fetchMetadata(url: string, expectedIssuer: string): Promise<OidcMetadata> {
   let response: Response
   try {
     response = await fetch(url, { headers: { accept: 'application/json' } })
@@ -83,7 +93,6 @@ async function fetchMetadata(domain: string): Promise<OidcMetadata> {
   }
 
   // OIDC Discovery §4.3: the returned issuer must match the one requested.
-  const expectedIssuer = `https://${domain}/`
   if (meta.issuer !== expectedIssuer) {
     throw new DiscoveryError(
       `Discovery issuer "${meta.issuer}" does not match expected "${expectedIssuer}"`,
