@@ -158,7 +158,7 @@ export class SSOJetManagement {
     if (typeof input.clientSecret !== 'string' || input.clientSecret.trim() === '') {
       throw new ConfigError('SSOJetManagement: clientSecret is required')
     }
-    const apiUrl = (input.apiUrl ?? DEFAULT_MANAGEMENT_API_URL).replace(/\/+$/, '')
+    const apiUrl = trimTrailingSlashes(input.apiUrl ?? DEFAULT_MANAGEMENT_API_URL)
     let parsed: URL
     try {
       parsed = new URL(apiUrl)
@@ -550,4 +550,11 @@ function toCreatedInvitation(d: Json): CreatedInvitation {
     emailSent: d.send_invitation_email === true,
     invitationUrl: str(d.invitation_url),
   }
+}
+
+/** Linear-time `/\/+$/` replacement: the regex backtracks quadratically on many slashes. */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--
+  return value.slice(0, end)
 }

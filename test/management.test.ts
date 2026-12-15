@@ -52,6 +52,23 @@ describe('configuration', () => {
         new SSOJetManagement({ clientId: 'a', clientSecret: 'b', apiUrl: 'http://localhost:9' }),
     ).not.toThrow()
   })
+  it('ignores trailing slashes on the API URL', async () => {
+    const m = new SSOJetManagement({
+      clientId: MGMT_CLIENT_ID,
+      clientSecret: MGMT_CLIENT_SECRET,
+      apiUrl: `${MGMT_URL}///`,
+    })
+    await expect(m.listRoles()).resolves.toBeDefined()
+  })
+  it('handles a URL with many slashes in linear time', () => {
+    const start = performance.now()
+    new SSOJetManagement({
+      clientId: 'a',
+      clientSecret: 'b',
+      apiUrl: `http://localhost:9${'/'.repeat(200_000)}x`,
+    })
+    expect(performance.now() - start).toBeLessThan(500)
+  })
 })
 
 describe('management token', () => {
