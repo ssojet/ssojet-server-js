@@ -1,6 +1,6 @@
 {
   "name": "@ssojet/server-js",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-free OpenID Connect engine for SSOJet. Runs on any Web Standards runtime.",
   "keywords": [
     "sso",
