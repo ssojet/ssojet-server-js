@@ -39,3 +39,25 @@ export class CallbackError extends SSOJetError {
     super('callback_error', message, options)
   }
 }
+
+/**
+ * A Management API request failed. `status` is the HTTP status (0 when the
+ * API could not be reached), `code` SSOJet's error key, or one of
+ * `network_error`, `rate_limited` and `last_owner`.
+ */
+export class ManagementApiError extends SSOJetError {
+  readonly status: number
+  readonly errorCode?: number
+
+  constructor(init: {
+    status: number
+    code: string
+    message: string
+    errorCode?: number
+    cause?: unknown
+  }) {
+    super(init.code, init.message, { cause: init.cause })
+    this.status = init.status
+    this.errorCode = init.errorCode
+  }
+}

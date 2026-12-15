@@ -15,11 +15,27 @@ export {
   CallbackError,
   ConfigError,
   DiscoveryError,
+  ManagementApiError,
   SessionError,
   SSOJetError,
   TokenError,
 } from './errors.js'
 export { clearJwksCache } from './jwks.js'
+export type {
+  CreatedInvitation,
+  CreateTenantParams,
+  Invitation,
+  InviteMemberParams,
+  ManagementConfigInput,
+  Member,
+  MemberRole,
+  MemberWithRoles,
+  Person,
+  Role,
+  Tenant,
+  TenantPage,
+} from './management.js'
+export { DEFAULT_MANAGEMENT_API_URL, SSOJetManagement, TENANT_ADMIN_ROLES } from './management.js'
 export type { SessionData, UserClaims } from './session.js'
 export { chunkValue, joinChunks, MAX_COOKIE_BYTES } from './session.js'
 export type { TransactionData } from './transaction.js'
