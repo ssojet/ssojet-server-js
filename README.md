@@ -190,6 +190,47 @@ Okta • Microsoft Entra ID • Google Workspace • Auth0
 
 ---
 
+# Management API: organizations, members and invitations
+
+`SSOJetManagement` calls the SSOJet Management API with a machine-to-machine application's credentials. **Server only:** never send its token, its client secret or an invitation URL to a browser.
+
+```ts
+import { SSOJetManagement } from '@ssojet/server-js'
+
+const management = new SSOJetManagement({
+  clientId: process.env.SSOJET_MANAGEMENT_CLIENT_ID!,
+  clientSecret: process.env.SSOJET_MANAGEMENT_CLIENT_SECRET!,
+})
+
+// Always check the signed-in user may manage the organization first:
+// a management token can act on every organization in the project.
+if (!(await management.isTenantAdmin(tenantId, user.sub))) throw new Error('forbidden')
+
+const roles = await management.listRoles()
+await management.inviteMember(tenantId, {
+  invitee: { email: 'new.member@acme.com' },
+  inviter: { email: user.email },
+  roleIds: [roles.find((r) => r.name === 'Member')!.id],
+})
+```
+
+| Method | |
+|---|---|
+| `listTenants`, `getTenant`, `createTenant`, `listUserTenants` | Organizations (SSOJet calls them tenants) |
+| `listMembers`, `addMembers`, `removeMembers` | Members, with their roles |
+| `getMemberRoles`, `isTenantAdmin` | Authorization: active membership plus an owner or admin role, the rule SSOJet applies |
+| `listRoles` | Role IDs for invitations |
+| `inviteMember`, `listInvitations`, `resendInvitation`, `revokeInvitation` | Invitations; the email is sent by default |
+
+The token is fetched once, cached until a minute before it expires, shared by concurrent calls, and renewed once if the API rejects it. IDs are validated before any request. Failures throw `ManagementApiError` with `status` and `code`, including `rate_limited`, `last_owner` (removing an organization's last owner) and `network_error`.
+
+Notes:
+- `listMembers` returns up to 50 members: the API does not page that list yet.
+- `resendInvitation` sends a new link but keeps the original expiry. To renew an expired invitation, revoke it and invite again.
+- Role changes are not included yet.
+
+---
+
 # Security
 
 The SDK automatically validates:
