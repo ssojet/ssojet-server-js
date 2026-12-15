@@ -327,7 +327,7 @@ export function createMockManagement() {
 
   function install(): () => void {
     const real = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
       if (!url.href.startsWith(MGMT_URL.replace('/api/v1', ''))) return real(input, init)
       return handle(url, init)
