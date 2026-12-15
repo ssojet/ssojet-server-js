@@ -18,12 +18,27 @@ export interface SSOJetConfigInput {
   authorizationParams?: Record<string, string>
   clockToleranceSec?: number
   sessionTtlSec?: number
+  /**
+   * The exact `iss` your SSOJet tokens carry. Leave unset for almost every
+   * project: it defaults to `https://<domain>/`. Set it only when the token
+   * issuer differs:
+   * - a project on the `/v1/` OIDC endpoints: `https://<domain>/v1/`
+   *   (discovery is then read from `<issuer>.well-known/openid-configuration`);
+   * - a project with a custom token issuer set in the SSOJet dashboard: that value
+   *   (discovery is still read from the domain).
+   */
+  issuer?: string
 }
 
-export interface SSOJetConfig extends Required<Omit<SSOJetConfigInput, 'authorizationParams'>> {
+export interface SSOJetConfig
+  extends Required<Omit<SSOJetConfigInput, 'authorizationParams' | 'issuer'>> {
   authorizationParams: Record<string, string>
-  /** Canonical issuer, always with a trailing slash. */
+  /** The `iss` every ID token and session must carry. */
   issuer: string
+  /** Issuer the discovery document must declare (OIDC Discovery 4.3). */
+  discoveryIssuer: string
+  /** Where the discovery document is read from. */
+  discoveryUrl: string
 }
 
 const DEFAULT_SCOPE = 'openid profile email offline_access'
@@ -75,6 +90,8 @@ export function validateConfig(input: SSOJetConfigInput): SSOJetConfig {
     }
   }
 
+  const { issuer, discoveryIssuer } = resolveIssuer(domain, input.issuer)
+
   return {
     domain,
     clientId: requireField(input.clientId, 'clientId'),
@@ -85,6 +102,40 @@ export function validateConfig(input: SSOJetConfigInput): SSOJetConfig {
     authorizationParams: input.authorizationParams ?? {},
     clockToleranceSec: input.clockToleranceSec ?? DEFAULT_CLOCK_TOLERANCE_SEC,
     sessionTtlSec: input.sessionTtlSec ?? DEFAULT_SESSION_TTL_SEC,
-    issuer: `https://${domain}/`,
+    issuer,
+    discoveryIssuer,
+    discoveryUrl: `${discoveryIssuer}.well-known/openid-configuration`,
   }
+}
+
+/**
+ * Default: issuer and discovery are both `https://<domain>/`.
+ * An issuer on the same host (e.g. `https://<domain>/v1/`) is an issuer with
+ * a path: discovery lives under it and must declare it. Any other value is a
+ * custom token issuer: discovery stays on the domain, and only the tokens'
+ * `iss` is checked against it.
+ */
+function resolveIssuer(
+  domain: string,
+  configured: string | undefined,
+): { issuer: string; discoveryIssuer: string } {
+  const root = `https://${domain}/`
+  if (configured === undefined) return { issuer: root, discoveryIssuer: root }
+  const value = configured.trim()
+  if (value === '') throw new ConfigError('issuer must not be empty when set')
+
+  let url: URL | undefined
+  try {
+    url = new URL(value)
+  } catch {
+    url = undefined
+  }
+  if (url && url.host === domain) {
+    if (url.protocol !== 'https:')
+      throw new ConfigError('issuer on the SSOJet domain must use https')
+    if (url.search || url.hash) throw new ConfigError('issuer must not contain a query or fragment')
+    const withSlash = `${url.origin}${url.pathname.replace(/\/*$/, '/')}`
+    return { issuer: withSlash, discoveryIssuer: withSlash }
+  }
+  return { issuer: value, discoveryIssuer: root }
 }
