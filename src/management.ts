@@ -37,7 +37,11 @@ export interface ManagementConfigInput {
   scope?: 'sys_owner' | 'sys_admin' | 'owner' | 'admin' | 'read' | 'write'
   /** Per-request timeout. Default 15 s. */
   timeoutMs?: number
-  /** Retries of rate-limited, failed (5xx) and unreachable requests. */
+  /**
+   * Retries of rate-limited, failed (5xx) and unreachable requests. Off by
+   * default: a failed request throws at once. Pass e.g. `{ maxRetries: 2 }`
+   * to turn them on.
+   */
   retry?: RetryOptions
 }
 
@@ -48,7 +52,7 @@ export interface ManagementConfigInput {
  * already have taken effect, so it is never repeated after one.
  */
 export interface RetryOptions {
-  /** Retries after the first attempt. Default 2; 0 turns retries off. */
+  /** Retries after the first attempt. Default 0 (no retries). */
   maxRetries?: number
   /** First backoff delay; doubles each retry, with jitter. Default 500 ms. */
   baseDelayMs?: number
@@ -456,14 +460,6 @@ export class SSOJetManagement {
   #tokenRequest?: Promise<string>
 
   constructor(input: ManagementConfigInput) {
-    // It holds a client secret that can act on every tenant: refuse to run
-    // where the secret would be shipped to end users.
-    if (isBrowser()) {
-      throw new ConfigError(
-        'SSOJetManagement must not run in a browser: it holds a client secret. ' +
-          'Call it from your server instead.',
-      )
-    }
     if (!input || typeof input.clientId !== 'string' || input.clientId.trim() === '') {
       throw new ConfigError('SSOJetManagement: clientId is required')
     }
@@ -487,7 +483,7 @@ export class SSOJetManagement {
     this.#scope = input.scope ?? 'sys_owner'
     this.#timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.#retry = {
-      maxRetries: nonNegative(input.retry?.maxRetries, 2, 'retry.maxRetries'),
+      maxRetries: nonNegative(input.retry?.maxRetries, 0, 'retry.maxRetries'),
       baseDelayMs: nonNegative(input.retry?.baseDelayMs, 500, 'retry.baseDelayMs'),
       maxDelayMs: nonNegative(input.retry?.maxDelayMs, 8_000, 'retry.maxDelayMs'),
       maxRetryAfterMs: nonNegative(input.retry?.maxRetryAfterMs, 60_000, 'retry.maxRetryAfterMs'),
@@ -1403,9 +1399,9 @@ function apiError(
   let message = errorDescription || str(data?.error) || fallback
   if (errorCode === RATE_LIMIT_ERROR_CODE) code = 'rate_limited'
   // The last-owner refusal is a 409 with a plain-text body.
-  if (status === 409 && data?.__text && /last owner|at least one owner/i.test(data.__text)) {
+  if (status === 409 && data?.__text && /last owner/i.test(data.__text)) {
     code = 'last_owner'
-    message = data.__text.slice(0, 500)
+    message = data.__text
   }
   return new ManagementApiError({
     status,
@@ -1434,11 +1430,6 @@ function seg(value: string, name: string): string {
   }
   if (value === '.' || value === '..') throw new ConfigError(`${name} is not a valid ID`)
   return encodeURIComponent(value)
-}
-
-function isBrowser(): boolean {
-  const g = globalThis as { window?: unknown; document?: unknown }
-  return typeof g.window !== 'undefined' && typeof g.document !== 'undefined'
 }
 
 function nonNegative(value: number | undefined, fallback: number, name: string): number {

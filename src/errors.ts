@@ -50,8 +50,9 @@ export class ManagementApiError extends SSOJetError {
   readonly status: number
   /** SSOJet's numeric `error_code`. */
   readonly errorCode?: number
-  /** SSOJet's `error_description`. */
-  readonly errorDescription?: string
+  // A private field behind a getter, so the error's own enumerable
+  // properties (and its JSON) stay exactly what they were before it existed.
+  readonly #errorDescription?: string
 
   constructor(init: {
     status: number
@@ -64,7 +65,12 @@ export class ManagementApiError extends SSOJetError {
     super(init.code, init.message, { cause: init.cause })
     this.status = init.status
     this.errorCode = init.errorCode
-    this.errorDescription = init.errorDescription
+    this.#errorDescription = init.errorDescription
+  }
+
+  /** SSOJet's `error_description`. */
+  get errorDescription(): string | undefined {
+    return this.#errorDescription
   }
 }
 

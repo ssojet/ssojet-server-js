@@ -82,7 +82,8 @@ function client(extra: Partial<ConstructorParameters<typeof SSOJetManagement>[0]
     clientId: CLIENT_ID,
     clientSecret: SECRET,
     apiUrl: API,
-    retry: { baseDelayMs: 1, maxDelayMs: 2 },
+    // Retries are off by default; these tests opt in to exercise them.
+    retry: { maxRetries: 2, baseDelayMs: 1, maxDelayMs: 2 },
     ...extra,
   })
 }
@@ -170,17 +171,16 @@ const directoryJson = {
 // ------------------------------------------------------------------ security
 
 describe('security', () => {
-  it('refuses to run in a browser', () => {
+  it('does not refuse to construct where window and document exist', () => {
     const g = globalThis as Record<string, unknown>
     g.window = {}
     g.document = {}
     try {
-      expect(() => client()).toThrow(/must not run in a browser/)
+      expect(() => client()).not.toThrow()
     } finally {
       delete g.window
       delete g.document
     }
-    expect(() => client()).not.toThrow()
   })
 
   it('runs where only window exists (Deno 1.x has window but no document)', () => {

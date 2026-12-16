@@ -209,7 +209,7 @@ A token from any other issuer is always refused.
 
 # Management API
 
-`SSOJetManagement` calls the SSOJet Management API with a machine-to-machine application's credentials. **Server only:** it refuses to start in a browser. Never send its token, its client secret, an invitation URL, an admin portal token or a webhook secret to a browser.
+`SSOJetManagement` calls the SSOJet Management API with a machine-to-machine application's credentials. **Server only:** it holds a client secret that can act on every tenant, so construct it only in server code, never in code bundled for a browser. It does not check where it runs, so nothing stops you: keeping it on the server is your responsibility. Never send its token, its client secret, an invitation URL, an admin portal token or a webhook secret to a browser.
 
 ```ts
 import { SSOJetManagement } from '@ssojet/server-js'
@@ -251,7 +251,7 @@ for await (const u of management.iterateUsers({ search: 'acme.com', searchField:
 
 **Token.** Fetched once, cached until a minute before it expires, shared by concurrent calls, and renewed once if the API rejects it.
 
-**Retries.** Rate-limited calls (`429`, or SSOJet's `401` with error code `1030`) are retried with exponential backoff and jitter, honouring `Retry-After`. `5xx` answers and network failures are retried only for `GET`, `PUT` and `DELETE`; a `POST` is never repeated after one. Two retries by default; set `retry: { maxRetries, baseDelayMs, maxDelayMs, maxRetryAfterMs }` to change it.
+**Retries (opt-in).** Off by default: a failed call throws at once, as in earlier releases. With `retry: { maxRetries: 2 }` (also `baseDelayMs`, `maxDelayMs`, `maxRetryAfterMs`), rate-limited calls (`429`, or SSOJet's `401` with error code `1030`) are retried with exponential backoff and jitter, honouring `Retry-After`. `5xx` answers and network failures are retried only for `GET`, `PUT` and `DELETE`; a `POST` is never repeated after one.
 
 **Errors.** Failures throw `ManagementApiError` with `status`, `code` (SSOJet's `error`), `errorCode` and `errorDescription`, plus `rate_limited`, `last_owner`, `network_error` and `unexpected_response`. Errors never contain the token, the client secret or request headers.
 
