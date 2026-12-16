@@ -207,9 +207,9 @@ A token from any other issuer is always refused.
 
 ---
 
-# Management API: organizations, members and invitations
+# Management API
 
-`SSOJetManagement` calls the SSOJet Management API with a machine-to-machine application's credentials. **Server only:** never send its token, its client secret or an invitation URL to a browser.
+`SSOJetManagement` calls the SSOJet Management API with a machine-to-machine application's credentials. **Server only:** it refuses to start in a browser. Never send its token, its client secret, an invitation URL, an admin portal token or a webhook secret to a browser.
 
 ```ts
 import { SSOJetManagement } from '@ssojet/server-js'
@@ -227,24 +227,82 @@ const roles = await management.listRoles()
 await management.inviteMember(tenantId, {
   invitee: { email: 'new.member@acme.com' },
   inviter: { email: user.email },
-  roleIds: [roles.find((r) => r.name === 'Member')!.id],
+  roleIds: [roles.find((r) => r.name === 'member')!.id],
+})
+
+// Walk every user, one page at a time.
+for await (const u of management.iterateUsers({ search: 'acme.com', searchField: 'email' })) {
+  console.log(u.id, u.email)
+}
+```
+
+| Area | Methods |
+|---|---|
+| Users | `listUsers`, `iterateUsers`, `getUser`, `createUser`, `updateUser`, `deleteUser`, `listUserTenants`, `listUserRoles`, `listUserPermissions`, `assignUserRoles`, `listUserAuthenticationMethods`, `listUserAuditLogs` |
+| Organizations (tenants) | `listTenants`, `getTenant`, `createTenant`, `updateTenant`, `deleteTenant` |
+| Members | `listMembers`, `addMembers`, `removeMembers`, `listMemberRoles`, `assignMemberRoles`, `getMemberRoles`, `isTenantAdmin` |
+| Invitations | `inviteMember`, `listInvitations`, `resendInvitation`, `revokeInvitation`, `acceptInvitation` |
+| Roles | `listRoles`, `getRole`, `createRole`, `updateRole`, `deleteRole`, `assignRolePermissions` |
+| Permissions | `listPermissions`, `getPermission`, `createPermission`, `updatePermission`, `deletePermission` |
+| Directories (SCIM, read) | `listDirectories`, `getDirectory`, `listDirectoryUsers`, `getDirectoryUser`, `listDirectoryGroups`, `getDirectoryGroup` |
+| IT admin portal | `createAdminSession`, `getAdminSession`, `deleteAdminSession`, `generatePortalLink` |
+| Webhooks | `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook` |
+| Events | `listEvents`, `iterateEvents`, `getEvent`, `exportEvents` (CSV) |
+
+**Token.** Fetched once, cached until a minute before it expires, shared by concurrent calls, and renewed once if the API rejects it.
+
+**Retries.** Rate-limited calls (`429`, or SSOJet's `401` with error code `1030`) are retried with exponential backoff and jitter, honouring `Retry-After`. `5xx` answers and network failures are retried only for `GET`, `PUT` and `DELETE`; a `POST` is never repeated after one. Two retries by default; set `retry: { maxRetries, baseDelayMs, maxDelayMs, maxRetryAfterMs }` to change it.
+
+**Errors.** Failures throw `ManagementApiError` with `status`, `code` (SSOJet's `error`), `errorCode` and `errorDescription`, plus `rate_limited`, `last_owner`, `network_error` and `unexpected_response`. Errors never contain the token, the client secret or request headers.
+
+**IDs.** SSOJet IDs are checked to be 24 hex characters before any request. Free-form IDs (event, directory user and group IDs) are percent-encoded, so no value can change the path or add query parameters.
+
+Notes, from how the API behaves today:
+- `updateUser`, `updateTenant` and `updateWebhook` read the current record first: SSOJet replaces the whole record on update, so the SDK sends back every field you did not change.
+- `assignMemberRoles` replaces the member's roles. Prefer it to `assignUserRoles`, which takes a membership ID and role keys.
+- `listUserRoles` and `listUserPermissions` throw `unexpected_response` while SSOJet answers those endpoints with the user's tenants; use `listMemberRoles(tenantId, userId)`.
+- `createAdminSession` takes a duration like `2hour`, `1day` or `1week`. `generatePortalLink` returns the portal URL and a one-hour token.
+- `listMembers` returns up to 50 members and `listDirectoryGroups` one page: the API does not page those lists yet.
+- Directories never include the SCIM bearer tokens, only their expiry and state.
+
+---
+
+# Webhooks
+
+Verify each delivery before acting on it. `verifyWebhook` checks the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers ([Standard Webhooks](https://www.standardwebhooks.com)) against the endpoint's signing secret, rejects deliveries older than five minutes (`WEBHOOK_TOLERANCE_SECONDS`), and returns the parsed event. It uses Web Crypto, so it runs on Node, Workers, Deno and Bun.
+
+Pass the **raw** body: a re-serialized JSON object does not match the signature.
+
+```ts
+import { verifyWebhook, WebhookVerificationError } from '@ssojet/server-js'
+
+// Express: app.post('/webhooks/ssojet', express.raw({ type: 'application/json' }), ...)
+app.post('/webhooks/ssojet', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    const event = await verifyWebhook({
+      payload: req.body, // Buffer
+      headers: req.headers,
+      secret: process.env.SSOJET_WEBHOOK_SECRET!,
+    })
+    // Replay protection: skip ids you have already processed.
+    if (await seen(req.header('webhook-id')!)) return res.sendStatus(200)
+    await handle(event) // event.event, event.data, ...
+    res.sendStatus(200)
+  } catch (err) {
+    if (err instanceof WebhookVerificationError) return res.status(400).send(err.reason)
+    throw err
+  }
+})
+
+// Fetch-style runtimes (Workers, Hono, Next.js route handlers):
+const event = await verifyWebhook({
+  payload: await request.text(),
+  headers: request.headers,
+  secret: env.SSOJET_WEBHOOK_SECRET,
 })
 ```
 
-| Method | |
-|---|---|
-| `listTenants`, `getTenant`, `createTenant`, `listUserTenants` | Organizations (SSOJet calls them tenants) |
-| `listMembers`, `addMembers`, `removeMembers` | Members, with their roles |
-| `getMemberRoles`, `isTenantAdmin` | Authorization: active membership plus an owner or admin role, the rule SSOJet applies |
-| `listRoles` | Role IDs for invitations |
-| `inviteMember`, `listInvitations`, `resendInvitation`, `revokeInvitation` | Invitations; the email is sent by default |
-
-The token is fetched once, cached until a minute before it expires, shared by concurrent calls, and renewed once if the API rejects it. IDs are validated before any request. Failures throw `ManagementApiError` with `status` and `code`, including `rate_limited`, `last_owner` (removing an organization's last owner) and `network_error`.
-
-Notes:
-- `listMembers` returns up to 50 members: the API does not page that list yet.
-- `resendInvitation` sends a new link but keeps the original expiry. To renew an expired invitation, revoke it and invite again.
-- Role changes are not included yet.
+`WebhookVerificationError.reason` is one of `missing_header`, `invalid_timestamp`, `timestamp_too_old`, `timestamp_in_future`, `no_matching_signature` or `invalid_payload`. The secret is the value shown in the SSOJet dashboard (or returned by `createWebhook`), used as is. A valid delivery can still be replayed within the tolerance window, and SSOJet retries failed deliveries with the same id: store each `webhook-id` you process and ignore repeats. The legacy `ssojet-signature` header is not checked.
 
 ---
 
