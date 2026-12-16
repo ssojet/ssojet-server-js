@@ -59,6 +59,46 @@ describe('verifyIdToken', () => {
     await expect(verifyIdToken(token, { ...opts, nonce: 'test-nonce' })).rejects.toThrow(/nonce/i)
   })
 
+  it('rejects a token without exp', async () => {
+    const token = await mock.issueIdToken({ exp: undefined })
+    await expect(verifyIdToken(token, opts)).rejects.toThrow(/missing the required "exp"/)
+  })
+
+  it('rejects a token without iat', async () => {
+    const token = await mock.issueIdToken({ iat: undefined })
+    await expect(verifyIdToken(token, opts)).rejects.toThrow(/missing the required "iat"/)
+  })
+
+  it('accepts an ID token shaped like the ones SSOJet issues', async () => {
+    // core-api jwtat GenerateIdToken: aud is a one-element array, nbf and
+    // iat are now, exp is now + the environment's expiry; no azp.
+    const now = Math.floor(Date.now() / 1000)
+    const token = await mock.issueIdToken({
+      aud: [MOCK_CLIENT_ID],
+      nbf: now,
+      scope: 'openid profile email',
+      tenants: [{ id: 't1', name: 'acme', roles: [], status: 'active' }],
+      tenant_id: 't1',
+    })
+    const claims = await verifyIdToken(token, { ...opts, nonce: 'test-nonce' })
+    expect(claims.sub).toBe('user-1')
+    expect(claims.aud).toEqual([MOCK_CLIENT_ID])
+  })
+
+  it('accepts an MFA ID token shaped like core-api issues (jti, nbf, no azp)', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const token = await mock.issueIdToken({ aud: [MOCK_CLIENT_ID], nbf: now, jti: 'abc' })
+    await expect(verifyIdToken(token, opts)).resolves.toMatchObject({ sub: 'user-1' })
+  })
+
+  it('does not check azp, as before (a JWT template may set aud and azp)', async () => {
+    const token = await mock.issueIdToken({
+      aud: [MOCK_CLIENT_ID, 'another-audience'],
+      azp: 'another-audience',
+    })
+    await expect(verifyIdToken(token, opts)).resolves.toMatchObject({ sub: 'user-1' })
+  })
+
   it('caches the JWKS across verifications', async () => {
     await verifyIdToken(await mock.issueIdToken(), opts)
     await verifyIdToken(await mock.issueIdToken(), opts)

@@ -81,5 +81,21 @@ export async function verifyIdToken(token: string, options: VerifyOptions): Prom
     throw new TokenError('ID token is missing the required "sub" claim')
   }
 
+  // OIDC Core 3.1.3.7 requires both. jose checks their type and value only
+  // when present, so a token without them would otherwise never expire.
+  // Every ID token SSOJet issues carries both (core-api's JWT and MFA ID
+  // token generators set them, and neither Functions nor JWT templates can
+  // remove them), so this changes nothing for SSOJet-issued tokens.
+  //
+  // `azp` is deliberately not checked: an environment's ID-token JWT template
+  // can overwrite `aud` and set `azp` (core-api does not filter reserved
+  // claims there), so requiring it could reject tokens accepted today.
+  if (typeof payload.exp !== 'number') {
+    throw new TokenError('ID token is missing the required "exp" claim')
+  }
+  if (typeof payload.iat !== 'number') {
+    throw new TokenError('ID token is missing the required "iat" claim')
+  }
+
   return payload as UserClaims
 }

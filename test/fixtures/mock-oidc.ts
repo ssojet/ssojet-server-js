@@ -89,8 +89,9 @@ export async function createMockOidc(kid = 'mock-key-1'): Promise<MockOidc> {
       .setIssuer((overrides.iss as string) ?? MOCK_ISSUER)
       .setAudience((overrides.aud as string) ?? MOCK_CLIENT_ID)
       .setSubject((overrides.sub as string) ?? 'user-1')
-      .setIssuedAt(nowSec)
-    jwt = jwt.setExpirationTime((overrides.exp as number) ?? nowSec + 3600)
+    // Pass `iat: undefined` or `exp: undefined` to issue a token without it.
+    if (!('iat' in overrides)) jwt = jwt.setIssuedAt(nowSec)
+    if (!('exp' in overrides)) jwt = jwt.setExpirationTime(nowSec + 3600)
     return jwt.sign(privateKey)
   }
 
