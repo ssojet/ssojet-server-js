@@ -22,6 +22,7 @@ beforeEach(() => {
     clientId: MGMT_CLIENT_ID,
     clientSecret: MGMT_CLIENT_SECRET,
     apiUrl: MGMT_URL,
+    retry: { baseDelayMs: 1 },
   })
 })
 afterEach(() => restore())
@@ -115,9 +116,15 @@ describe('management token', () => {
 })
 
 describe('errors', () => {
-  it('turns 401 with error code 1030 into rate_limited', async () => {
+  it('retries a rate-limited call, then succeeds', async () => {
     await mgmt.listRoles()
-    mock.state.rateLimitNext = 1
+    mock.state.rateLimitNext = 2
+    await expect(mgmt.listRoles()).resolves.toHaveLength(3)
+  })
+
+  it('turns 401 with error code 1030 into rate_limited once retries run out', async () => {
+    await mgmt.listRoles()
+    mock.state.rateLimitNext = 3
     const e = await rejection(mgmt.listRoles())
     expect(e.code).toBe('rate_limited')
     expect(e.errorCode).toBe(1030)
