@@ -61,3 +61,24 @@ export class ManagementApiError extends SSOJetError {
     this.errorCode = init.errorCode
   }
 }
+
+export type WebhookVerificationReason =
+  | 'missing_header'
+  | 'invalid_timestamp'
+  | 'timestamp_too_old'
+  | 'timestamp_in_future'
+  | 'no_matching_signature'
+  | 'invalid_payload'
+
+/**
+ * A webhook delivery failed verification. Respond with 400 and do not act on
+ * it. `reason` says why; the message never contains the secret.
+ */
+export class WebhookVerificationError extends SSOJetError {
+  readonly reason: WebhookVerificationReason
+
+  constructor(reason: WebhookVerificationReason, message: string) {
+    super('webhook_verification_failed', message)
+    this.reason = reason
+  }
+}
