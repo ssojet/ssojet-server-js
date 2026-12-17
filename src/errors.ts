@@ -42,22 +42,55 @@ export class CallbackError extends SSOJetError {
 
 /**
  * A Management API request failed. `status` is the HTTP status (0 when the
- * API could not be reached), `code` SSOJet's error key, or one of
- * `network_error`, `rate_limited` and `last_owner`.
+ * API could not be reached), `code` SSOJet's `error` key, or one of
+ * `network_error`, `rate_limited`, `last_owner` and `unexpected_response`.
+ * It never carries the request's headers, token or client secret.
  */
 export class ManagementApiError extends SSOJetError {
   readonly status: number
+  /** SSOJet's numeric `error_code`. */
   readonly errorCode?: number
+  // A private field behind a getter, so the error's own enumerable
+  // properties (and its JSON) stay exactly what they were before it existed.
+  readonly #errorDescription?: string
 
   constructor(init: {
     status: number
     code: string
     message: string
     errorCode?: number
+    errorDescription?: string
     cause?: unknown
   }) {
     super(init.code, init.message, { cause: init.cause })
     this.status = init.status
     this.errorCode = init.errorCode
+    this.#errorDescription = init.errorDescription
+  }
+
+  /** SSOJet's `error_description`. */
+  get errorDescription(): string | undefined {
+    return this.#errorDescription
+  }
+}
+
+export type WebhookVerificationReason =
+  | 'missing_header'
+  | 'invalid_timestamp'
+  | 'timestamp_too_old'
+  | 'timestamp_in_future'
+  | 'no_matching_signature'
+  | 'invalid_payload'
+
+/**
+ * A webhook delivery failed verification. Respond with 400 and do not act on
+ * it. `reason` says why; the message never contains the secret.
+ */
+export class WebhookVerificationError extends SSOJetError {
+  readonly reason: WebhookVerificationReason
+
+  constructor(reason: WebhookVerificationReason, message: string) {
+    super('webhook_verification_failed', message)
+    this.reason = reason
   }
 }
